@@ -1,0 +1,562 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+lua/
+  config/
+    keymaps.lua
+    lazy.lua
+    options.lua
+  plugins/
+    lsp.backup
+    lsp.lua
+    statusline.lua
+    telescope.lua
+    tree.lua
+    treesitter.lua
+    ui.lua
+    which-key.lua
+init.lua
+lazy-lock.json
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="lua/config/keymaps.lua">
+-- General Keymaps (Plugin specific maps go in plugin files)
+vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<CR>')
+vim.keymap.set('n', '<C-d>', '<C-d>zz')
+vim.keymap.set('n', '<C-u>', '<C-u>zz')
+vim.keymap.set('v', 'J', ":m '>+1<CR>gv=gv")
+vim.keymap.set('v', 'K', ":m '<-2<CR>gv=gv")
+
+-- Easier Window Navigation
+vim.keymap.set('n', '<C-h>', '<C-w>h', { desc = 'Move to left window' })
+vim.keymap.set('n', '<C-j>', '<C-w>j', { desc = 'Move to lower window' })
+vim.keymap.set('n', '<C-k>', '<C-w>k', { desc = 'Move to upper window' })
+vim.keymap.set('n', '<C-l>', '<C-w>l', { desc = 'Move to right window' })
+
+-- Smart Tree Toggle
+vim.keymap.set("n", "<leader>e", function()
+  local api = require("nvim-tree.api")
+  
+  -- If the tree is not open, open it
+  if not api.tree.is_visible() then
+    api.tree.open()
+  
+  -- If the tree is open but we are NOT in it, simply focus it
+  elseif vim.bo.filetype ~= "NvimTree" then
+    api.tree.focus()
+  
+  -- If the tree is open AND we are inside it, close it
+  else
+    api.tree.close()
+  end
+end)
+</file>
+
+<file path="lua/config/lazy.lua">
+local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
+if not vim.loop.fs_stat(lazypath) then
+  vim.fn.system({
+    "git",
+    "clone",
+    "--filter=blob:none",
+    "https://github.com/folke/lazy.nvim.git",
+    "--branch=stable",
+    lazypath,
+  })
+end
+vim.opt.rtp:prepend(lazypath)
+
+-- This line tells lazy to import every file in lua/plugins/*.lua
+require("lazy").setup("plugins")
+</file>
+
+<file path="lua/config/options.lua">
+vim.opt.number = true
+vim.opt.relativenumber = true
+vim.opt.smartindent = true
+vim.opt.wrap = false
+vim.opt.incsearch = true
+vim.opt.scrolloff = 8
+
+-- Enable the popup menu for command completion
+vim.opt.wildoptions = 'pum'
+vim.opt.pumblend = 20 -- Optional: Adds transparency (0-100)
+
+-- Force line numbers to appear when entering a standard buffer
+vim.api.nvim_create_autocmd("BufEnter", {
+  callback = function()
+    -- Only enable for actual files, not for special buffers like NvimTree
+    if vim.bo.filetype ~= "NvimTree" and vim.bo.filetype ~= "" then
+      vim.opt_local.number = true
+      vim.opt_local.relativenumber = true -- Optional
+    end
+  end,
+})
+</file>
+
+<file path="lua/plugins/lsp.backup">
+return {
+  "neovim/nvim-lspconfig",
+  dependencies = {
+    "williamboman/mason.nvim",
+    "williamboman/mason-lspconfig.nvim",
+    "hrsh7th/cmp-nvim-lsp",
+    "hrsh7th/cmp-buffer",
+    "hrsh7th/cmp-path",
+    "hrsh7th/cmp-cmdline",
+    "hrsh7th/nvim-cmp",
+    "L3MON4D3/LuaSnip",
+    "saadparwaiz1/cmp_luasnip",
+    "j-hui/fidget.nvim",
+  },
+  config = function()
+    require("mason").setup()
+    require("fidget").setup({})
+
+    -- nvim-cmp
+    local cmp = require("cmp")
+    local cmp_select = { behavior = cmp.SelectBehavior.Select }
+
+    cmp.setup({
+      snippet = {
+        expand = function(args)
+          require("luasnip").lsp_expand(args.body)
+        end,
+      },
+      mapping = cmp.mapping.preset.insert({
+        ["<C-p>"] = cmp.mapping.select_prev_item(cmp_select),
+        ["<C-n>"] = cmp.mapping.select_next_item(cmp_select),
+        ["<C-y>"] = cmp.mapping.confirm({ select = true }),
+        ["<C-Space>"] = cmp.mapping.complete(),
+      }),
+      sources = cmp.config.sources({
+        { name = "nvim_lsp" },
+        { name = "luasnip" },
+      }, {
+        { name = "buffer" },
+      }),
+    })
+
+    local lspconfig = require("lspconfig")
+    local capabilities = require("cmp_nvim_lsp").default_capabilities()
+
+    -- Mason v2 path (from Vue language-tools Neovim docs)
+    local mason_root = vim.fn.expand("$MASON")
+    if mason_root == nil or mason_root == "" then
+      mason_root = vim.fn.stdpath("data") .. "/mason"
+    end
+    local vue_language_server_path = mason_root
+      .. "/packages/vue-language-server/node_modules/@vue/language-server" -- :contentReference[oaicite:2]{index=2}
+
+    -- Install (but don't auto-enable) servers via mason-lspconfig
+    require("mason-lspconfig").setup({
+      ensure_installed = { "lua_ls", "vue_ls", "ts_ls", "html", "cssls" },
+      automatic_enable = false, -- prevent default config from overriding yours :contentReference[oaicite:3]{index=3}
+    })
+
+    -- ✅ TypeScript language server with Vue TS plugin
+    lspconfig.ts_ls.setup({
+      capabilities = capabilities,
+      filetypes = {
+        "javascript",
+        "javascriptreact",
+        "typescript",
+        "typescriptreact",
+        "vue", -- IMPORTANT: lets ts_ls attach in .vue buffers
+      },
+      init_options = {
+        plugins = {
+          {
+            name = "@vue/typescript-plugin",
+            location = vue_language_server_path,
+            languages = { "vue" },
+          },
+        },
+      },
+    })
+
+    -- ✅ Vue language server
+    lspconfig.vue_ls.setup({
+      capabilities = capabilities,
+    })
+
+    -- Other servers
+    lspconfig.html.setup({ capabilities = capabilities })
+    lspconfig.cssls.setup({ capabilities = capabilities })
+
+    lspconfig.lua_ls.setup({
+      capabilities = capabilities,
+      settings = {
+        Lua = {
+          diagnostics = { globals = { "vim" } },
+        },
+      },
+    })
+  end,
+}
+</file>
+
+<file path="lua/plugins/lsp.lua">
+return {
+  "neovim/nvim-lspconfig", -- still useful, but we won't use require("lspconfig").setup()
+  dependencies = {
+    "williamboman/mason.nvim",
+    "williamboman/mason-lspconfig.nvim",
+    "hrsh7th/cmp-nvim-lsp",
+    "hrsh7th/cmp-buffer",
+    "hrsh7th/cmp-path",
+    "hrsh7th/cmp-cmdline",
+    "hrsh7th/nvim-cmp",
+    "L3MON4D3/LuaSnip",
+    "saadparwaiz1/cmp_luasnip",
+    "j-hui/fidget.nvim",
+  },
+  config = function()
+    require("mason").setup()
+    require("fidget").setup({})
+
+    -- nvim-cmp
+    local cmp = require("cmp")
+    local cmp_select = { behavior = cmp.SelectBehavior.Select }
+
+    cmp.setup({
+      snippet = {
+        expand = function(args)
+          require("luasnip").lsp_expand(args.body)
+        end,
+      },
+ -- ... inside cmp.setup({ ...
+
+      mapping = cmp.mapping.preset.insert({
+        ["<C-p>"] = cmp.mapping.select_prev_item(cmp_select),
+        ["<C-n>"] = cmp.mapping.select_next_item(cmp_select),
+        ["<CR>"] = cmp.mapping.confirm({ select = true }),
+        ["<C-Space>"] = cmp.mapping.complete(),
+
+        -- NEW: Tab navigation
+        ["<Tab>"] = cmp.mapping(function(fallback)
+          if cmp.visible() then
+            cmp.select_next_item(cmp_select)
+          elseif require("luasnip").expand_or_jumpable() then
+            require("luasnip").expand_or_jump()
+          else
+            fallback()
+          end
+        end, { "i", "s" }),
+
+        -- NEW: Shift-Tab navigation
+        ["<S-Tab>"] = cmp.mapping(function(fallback)
+          if cmp.visible() then
+            cmp.select_prev_item(cmp_select)
+          elseif require("luasnip").jumpable(-1) then
+            require("luasnip").jump(-1)
+          else
+            fallback()
+          end
+        end, { "i", "s" }),
+      }),
+
+    -- ... remaining config
+      sources = cmp.config.sources({
+        { name = "nvim_lsp" },
+        { name = "luasnip" },
+      }, {
+        { name = "buffer" },
+      }),
+    })
+
+    local capabilities = require("cmp_nvim_lsp").default_capabilities()
+
+    -- Mason installs
+    require("mason-lspconfig").setup({
+      ensure_installed = {
+        "lua_ls",
+        "ts_ls",
+        "html",
+        "cssls",
+        "vue_ls", -- "volar" was renamed to "vue_ls"
+      },
+      automatic_enable = false, -- we enable manually below
+    })
+
+    -- Resolve Mason path for the Vue TS plugin
+    local mason_root = vim.fn.expand("$MASON")
+    if mason_root == nil or mason_root == "" then
+      mason_root = vim.fn.stdpath("data") .. "/mason"
+    end
+
+    local vue_ts_plugin_path =
+      mason_root .. "/packages/vue-language-server/node_modules/@vue/language-server"
+
+    -- TypeScript LSP (required for Vue script setup)
+    vim.lsp.config("ts_ls", {
+      capabilities = capabilities,
+      cmd = { "typescript-language-server", "--stdio" },
+      filetypes = {
+        "javascript",
+        "javascriptreact",
+        "typescript",
+        "typescriptreact",
+        "vue", -- IMPORTANT: makes ts_ls attach in .vue buffers
+      },
+      init_options = {
+        hostInfo = "neovim",
+        plugins = {
+          {
+            name = "@vue/typescript-plugin",
+            location = vue_ts_plugin_path,
+            languages = { "vue" },
+          },
+        },
+      },
+      root_markers = { "package.json", "tsconfig.json", "jsconfig.json", ".git" },
+    })
+
+    -- Vue LSP
+    vim.lsp.config("vue_ls", {
+      capabilities = capabilities,
+      cmd = { "vue-language-server", "--stdio" },
+      filetypes = { "vue" },
+      root_markers = { "package.json", ".git" },
+    })
+
+    -- HTML / CSS
+    vim.lsp.config("html", {
+      capabilities = capabilities,
+      cmd = { "vscode-html-language-server", "--stdio" },
+      filetypes = { "html" },
+      root_markers = { "package.json", ".git" },
+    })
+
+    vim.lsp.config("cssls", {
+      capabilities = capabilities,
+      cmd = { "vscode-css-language-server", "--stdio" },
+      filetypes = { "css", "scss", "less" },
+      root_markers = { "package.json", ".git" },
+      init_options = { provideFormatter = true },
+    })
+
+    -- Lua
+    vim.lsp.config("lua_ls", {
+      capabilities = capabilities,
+      cmd = { "lua-language-server" },
+      filetypes = { "lua" },
+      settings = {
+        Lua = {
+          diagnostics = { globals = { "vim" } },
+        },
+      },
+    })
+
+    -- Enable servers
+    for _, server in ipairs({ "lua_ls", "ts_ls", "vue_ls", "html", "cssls" }) do
+      vim.lsp.enable(server)
+    end
+  end,
+}
+</file>
+
+<file path="lua/plugins/statusline.lua">
+return {
+  "nvim-lualine/lualine.nvim",
+  dependencies = { "nvim-tree/nvim-web-devicons" },
+  config = function()
+    require("lualine").setup({
+      options = {
+        theme = "auto", -- Automatically picks a theme that fits your colorscheme
+        globalstatus = true, -- helper to have one statusline for all split windows
+      },
+      -- By default, lualine includes the 'branch' component in sections.lualine_b
+    })
+  end,
+}
+</file>
+
+<file path="lua/plugins/telescope.lua">
+return {
+    'nvim-telescope/telescope.nvim',
+    tag = '0.1.8',
+    dependencies = { 
+      'nvim-lua/plenary.nvim',
+      { 'nvim-telescope/telescope-fzf-native.nvim', build = 'make' }
+    },
+    config = function()
+      require('telescope').setup({})
+      local builtin = require('telescope.builtin')
+      vim.keymap.set('n', '<space>ff', builtin.find_files, { desc = 'Find files' })
+      vim.keymap.set('n', '<C-p>', builtin.git_files, { desc = 'Git files' })
+    end
+}
+</file>
+
+<file path="lua/plugins/tree.lua">
+return {
+  "nvim-tree/nvim-tree.lua",
+  version = "*",
+  lazy = false,
+  dependencies = {
+    "nvim-tree/nvim-web-devicons",
+  },
+  config = function()
+    require("nvim-tree").setup {}
+  end,
+}
+</file>
+
+<file path="lua/plugins/treesitter.lua">
+return {
+    "nvim-treesitter/nvim-treesitter",
+    build = ":TSUpdate",
+    dependencies = { 
+        "windwp/nvim-ts-autotag" 
+    },
+    config = function()
+      require("nvim-treesitter.configs").setup({
+        ensure_installed = { "vue", "javascript", "typescript", "html", "css", "scss" },
+        highlight = { enable = true },
+        autotag = { enable = true },
+      })
+    end,
+}
+</file>
+
+<file path="lua/plugins/ui.lua">
+return {
+  "nyoom-engineering/oxocarbon.nvim",
+  priority = 1000, 
+  config = function()
+    vim.cmd.colorscheme "oxocarbon"
+    -- Transparency
+    vim.api.nvim_set_hl(0, "Normal", { bg = "none" })
+    vim.api.nvim_set_hl(0, "NormalFloat", { bg = "none" })
+    vim.api.nvim_set_hl(0, "NormalNC", { bg = "none" })
+    vim.api.nvim_set_hl(0, "SignColumn", { bg = "none" })
+
+    -- Make nvim-tree transparent
+    vim.api.nvim_set_hl(0, "NvimTreeNormal", { bg = "none" })
+    vim.api.nvim_set_hl(0, "NvimTreeNormalNC", { bg = "none" })
+  end
+}
+</file>
+
+<file path="lua/plugins/which-key.lua">
+return {
+  "folke/which-key.nvim",
+  event = "VeryLazy",
+  init = function()
+    vim.o.timeout = true
+    vim.o.timeoutlen = 100 -- Decrease this to 200 or 100 if you want the menu to appear faster
+  end,
+  config = function()
+    local wk = require("which-key")
+    wk.setup({
+      plugins = {
+        marks = true,     -- shows a list of your marks on ' and `
+        registers = true, -- shows your registers on " in NORMAL or <C-r> in INSERT mode
+        -- the presets plugin, adds help for a bunch of default keybindings in Neovim
+        -- No actual key bindings are created
+        presets = {
+          operators = true,    -- adds help for operators like d, y, ...
+          motions = true,      -- adds help for motions
+          text_objects = true, -- help for text objects triggered after entering an operator
+          windows = true,      -- default bindings on <c-w>
+          nav = true,          -- misc bindings to work with windows
+          z = true,            -- bindings for folds, spelling and others prefixed with z
+          g = true,            -- bindings for prefixed with g
+        },
+      },
+    })
+
+    -- Add a keymap to browse all mappings
+    vim.keymap.set("n", "<leader>?", function()
+      wk.show({ global = false })
+    end, { desc = "Buffer Local Keymaps (which-key)" })
+    
+    -- Optional: register group names for your existing mappings
+    wk.add({
+      { "<leader>f", group = "Find (Telescope)" },
+      { "<leader>l", group = "LSP" },
+    })
+  end,
+}
+</file>
+
+<file path="init.lua">
+vim.g.mapleader = ' '
+vim.g.maplocalleader = ' '
+
+require("config.options")
+require("config.keymaps")
+require("config.lazy")
+</file>
+
+<file path="lazy-lock.json">
+{
+  "LuaSnip": { "branch": "master", "commit": "3732756842a2f7e0e76a7b0487e9692072857277" },
+  "cmp-buffer": { "branch": "main", "commit": "b74fab3656eea9de20a9b8116afa3cfc4ec09657" },
+  "cmp-cmdline": { "branch": "main", "commit": "d126061b624e0af6c3a556428712dd4d4194ec6d" },
+  "cmp-nvim-lsp": { "branch": "main", "commit": "cbc7b02bb99fae35cb42f514762b89b5126651ef" },
+  "cmp-path": { "branch": "main", "commit": "c642487086dbd9a93160e1679a1327be111cbc25" },
+  "cmp_luasnip": { "branch": "master", "commit": "98d9cb5c2c38532bd9bdb481067b20fea8f32e90" },
+  "fidget.nvim": { "branch": "main", "commit": "e32b672d8fd343f9d6a76944fedb8c61d7d8111a" },
+  "lazy.nvim": { "branch": "main", "commit": "85c7ff3711b730b4030d03144f6db6375044ae82" },
+  "lualine.nvim": { "branch": "master", "commit": "47f91c416daef12db467145e16bed5bbfe00add8" },
+  "mason-lspconfig.nvim": { "branch": "main", "commit": "c55bd8a8fb191e24176c206a7af1dd51ce7276a5" },
+  "mason.nvim": { "branch": "main", "commit": "57e5a8addb8c71fb063ee4acda466c7cf6ad2800" },
+  "nvim-cmp": { "branch": "main", "commit": "d97d85e01339f01b842e6ec1502f639b080cb0fc" },
+  "nvim-lspconfig": { "branch": "master", "commit": "a2bd1cf7b0446a7414aaf373cea5e4ca804c9c69" },
+  "nvim-tree.lua": { "branch": "master", "commit": "321bc61580fd066b76861c32de3319c3a6d089e7" },
+  "nvim-treesitter": { "branch": "master", "commit": "42fc28ba918343ebfd5565147a42a26580579482" },
+  "nvim-ts-autotag": { "branch": "main", "commit": "c4ca798ab95b316a768d51eaaaee48f64a4a46bc" },
+  "nvim-web-devicons": { "branch": "master", "commit": "8dcb311b0c92d460fac00eac706abd43d94d68af" },
+  "oxocarbon.nvim": { "branch": "main", "commit": "9f85f6090322f39b11ae04a343d4eb9d12a86897" },
+  "plenary.nvim": { "branch": "master", "commit": "b9fd5226c2f76c951fc8ed5923d85e4de065e509" },
+  "telescope-fzf-native.nvim": { "branch": "main", "commit": "6fea601bd2b694c6f2ae08a6c6fab14930c60e2c" },
+  "telescope.nvim": { "branch": "master", "commit": "a0bbec21143c7bc5f8bb02e0005fa0b982edc026" },
+  "which-key.nvim": { "branch": "main", "commit": "3aab2147e74890957785941f0c1ad87d0a44c15a" }
+}
+</file>
+
+</files>
