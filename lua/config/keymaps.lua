@@ -28,3 +28,28 @@ vim.keymap.set("n", "<leader>e", function()
     api.tree.close()
   end
 end)
+
+-- ── Arrows off in normal/visual ─────────────────────────────────────────
+-- A cheatsheet teaches recognition; removing the fallback is what builds
+-- the reflex. Insert mode is deliberately untouched, so small corrections
+-- while typing still work and this only bites where motions actually matter.
+local arrows = { Up = 'k', Down = 'j', Left = 'h', Right = 'l' }
+
+for key, motion in pairs(arrows) do
+  vim.keymap.set({ 'n', 'v' }, '<' .. key .. '>', function()
+    vim.notify('arrows off  ->  use  ' .. motion, vim.log.levels.WARN)
+  end, { desc = 'arrow disabled (use ' .. motion .. ')' })
+end
+
+-- ...except in buffers where there is no vim motion to learn: file tree,
+-- help, quickfix, plugin managers. Buffer-local maps win over global ones.
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = { 'NvimTree', 'help', 'qf', 'lazy', 'mason', 'checkhealth',
+              'TelescopePrompt', 'gitcommit', 'fugitive' },
+  callback = function(ev)
+    for key, _ in pairs(arrows) do
+      vim.keymap.set({ 'n', 'v' }, '<' .. key .. '>', '<' .. key .. '>',
+        { buffer = ev.buf, remap = false, desc = 'arrow allowed here' })
+    end
+  end,
+})
