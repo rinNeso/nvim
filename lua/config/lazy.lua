@@ -1,5 +1,5 @@
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.loop.fs_stat(lazypath) then
+if not (vim.uv or vim.loop).fs_stat(lazypath) then
   vim.fn.system({
     "git",
     "clone",
@@ -12,4 +12,6 @@ end
 vim.opt.rtp:prepend(lazypath)
 
 -- This line tells lazy to import every file in lua/plugins/*.lua
-require("lazy").setup("plugins")
+-- No plugin here needs LuaRocks; with it on, a plugin that ships a rockspec
+-- (oxocarbon does) tries and fails a LuaRocks build on every startup.
+require("lazy").setup("plugins", { rocks = { enabled = false } })
